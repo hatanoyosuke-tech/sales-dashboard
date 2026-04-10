@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>営業ダッシュボード</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,'Hiragino Sans','Yu Gothic','Meiryo',sans-serif;background:#F1F5F9;color:#1E293B;min-height:100vh;font-size:14px}
+
+/* ── HEADER ── */
+.hd{background:linear-gradient(135deg,#4338CA,#7C3AED);color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;box-shadow:0 4px 20px rgba(67,56,202,.35)}
+.hd-title{font-size:18px;font-weight:800;letter-spacing:-.5px}
+.hd-sub{font-size:11px;opacity:.75;margin-top:3px}
+.hd-badge{font-size:11px;background:rgba(255,255,255,.2);padding:5px 14px;border-radius:20px;white-space:nowrap}
+
+/* ── FILTER BAR ── */
+.fb{background:#fff;border-bottom:2px solid #E2E8F0;padding:10px 28px;display:none;align-items:center;gap:10px;flex-wrap:wrap}
+.fb.on{display:flex}
+.fb-label{font-size:11px;font-weight:700;color:#64748B;white-space:nowrap;letter-spacing:.4px;text-transform:uppercase}
+.fb input[type=date]{padding:6px 10px;border:1px solid #CBD5E1;border-radius:7px;font-size:13px;font-family:inherit;color:#1E293B;background:#fff}
+.fb input[type=date]:focus{outline:none;border-color:#4338CA}
+.fb-sep{color:#CBD5E1}
+.qbtns{display:flex;gap:5px;flex-wrap:wrap}
+.qb{padding:4px 12px;border:1px solid #CBD5E1;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;background:#fff;color:#475569;font-family:inherit;transition:all .15s}
+.qb:hover{border-color:#4338CA;color:#4338CA}
+.qb.on{background:#4338CA;color:#fff;border-color:#4338CA}
+.fb-badge{margin-left:auto;font-size:12px;color:#64748B;background:#F8FAFC;border:1px solid #E2E8F0;padding:4px 12px;border-radius:20px}
+.fb-badge strong{color:#4338CA}
+.fb-reset{padding:4px 10px;border:none;background:none;color:#94A3B8;font-size:12px;cursor:pointer;font-family:inherit}
+.fb-reset:hover{color:#EF4444}
+
+/* ── UPLOAD STRIP ── */
+.us{background:#fff;border-bottom:1px solid #E2E8F0;padding:12px 28px;display:flex;align-items:center;gap:12px}
+.drop{flex:1;border:2px dashed #CBD5E1;border-radius:10px;padding:14px 16px;text-align:center;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#64748B}
+.drop:hover,.drop.ov{border-color:#4338CA;background:#EEF2FF;color:#4338CA}
+.snap-in{padding:8px 12px;border:1px solid #CBD5E1;border-radius:8px;font-size:13px;width:200px;font-family:inherit}
+.snap-in:focus{outline:none;border-color:#4338CA}
+.btn-up{background:#4338CA;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit}
+.btn-up:hover{background:#3730A3}
+
+/* ── CONTAINER ── */
+.wrap{padding:20px 28px;max-width:1400px;margin:0 auto}
+
+/* ── KPI ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:20px}
+.kpi{background:#fff;border-radius:12px;padding:18px 16px;box-shadow:0 1px 5px rgba(0,0,0,.07);border-top:4px solid;position:relative;overflow:hidden}
+.kpi::after{content:attr(data-ic);position:absolute;right:12px;top:12px;font-size:26px;opacity:.12}
+.kpi.c1{border-color:#4338CA} .kpi.c2{border-color:#0891B2} .kpi.c3{border-color:#D97706}
+.kpi.c4{border-color:#059669} .kpi.c5{border-color:#7C3AED} .kpi.c6{border-color:#DC2626}
+.kpi-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#64748B;margin-bottom:6px}
+.kpi-val{font-size:22px;font-weight:800;letter-spacing:-1px;color:#0F172A;line-height:1}
+.kpi-sub{font-size:11px;color:#94A3B8;margin-top:4px}
+.kpi-delta{font-size:11px;font-weight:700;margin-top:5px}
+.kpi-delta.up{color:#059669} .kpi-delta.dn{color:#DC2626} .kpi-delta.fl{color:#94A3B8}
+
+/* ── SECTION CARD ── */
+.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 5px rgba(0,0,0,.07);margin-bottom:18px}
+.card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-title{font-size:14px;font-weight:800;color:#0F172A}
+
+/* ── CROSS-TAB ── */
+.xt-wrap{overflow-x:auto}
+.xt{width:100%;border-collapse:collapse;min-width:600px;font-size:12px}
+.xt th,.xt td{border:1px solid #E2E8F0;padding:0}
+.xt th{background:#1E293B;color:#fff;font-weight:700;font-size:11px;text-align:center;padding:8px 10px;white-space:nowrap}
+.xt th.pipe-h{background:#334155;text-align:left;min-width:130px}
+.xt th.tot-h{background:#0F172A}
+.xt td.pipe-lbl{background:#F8FAFC;font-weight:700;color:#1E293B;padding:8px 12px;white-space:nowrap;font-size:12px;border-right:2px solid #CBD5E1}
+.xt td.cell{text-align:right;padding:7px 10px;vertical-align:top;min-width:110px}
+.xt td.cell.empty{color:#CBD5E1}
+.xt td.cell .cnt{display:block;font-size:11px;color:#64748B;margin-bottom:2px}
+.xt td.cell .amt{display:block;font-size:12px;font-weight:700;color:#1E293B}
+.xt tr:hover td{background:#F8FAFF}
+.xt tr:hover td.pipe-lbl{background:#EEF2FF}
+.xt td.row-tot{background:#F1F5F9;font-weight:700;border-left:2px solid #CBD5E1}
+.xt td.row-tot .amt{color:#4338CA}
+.xt tr.col-tot td{background:#F1F5F9;font-weight:700;border-top:2px solid #CBD5E1}
+.xt tr.col-tot td .amt{color:#4338CA}
+.xt td.grand{background:#1E293B!important;color:#fff!important}
+.xt td.grand .cnt{color:rgba(255,255,255,.6)!important}
+.xt td.grand .amt{color:#fff!important}
+/* won stage highlight */
+.xt th.won-h{background:#065F46}
+.xt td.won-cell .amt{color:#059669}
+.xt td.lost-cell .amt{color:#DC2626}
+
+/* ── OWNER TABLE ── */
+.ot{width:100%;border-collapse:collapse;font-size:13px}
+.ot th{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#94A3B8;font-weight:700;padding:0 10px 10px;text-align:left;border-bottom:2px solid #F1F5F9}
+.ot td{padding:10px;border-bottom:1px solid #F8FAFC}
+.ot tr:last-child td{border-bottom:none}
+.ot tr:hover td{background:#FAFBFF}
+.ava{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;margin-right:7px;vertical-align:middle;flex-shrink:0}
+.bar-bg{display:inline-block;background:#E2E8F0;border-radius:8px;height:6px;width:80px;vertical-align:middle;margin-left:6px;overflow:hidden}
+.bar-fg{height:6px;border-radius:8px}
+
+/* ── CHARTS ── */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+
+/* ── HISTORY ── */
+.snap-list{}
+.snap-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #F8FAFC}
+.snap-item:last-child{border-bottom:none}
+.snap-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.snap-meta{flex:1;min-width:0}
+.snap-name{font-size:13px;font-weight:700}
+.snap-date{font-size:11px;color:#94A3B8;margin-top:1px}
+.snap-kpis{display:flex;gap:18px}
+.sk{text-align:right}
+.sk-val{font-size:12px;font-weight:700}
+.sk-lbl{font-size:10px;color:#94A3B8}
+.btn-del{background:none;border:1px solid #FECACA;color:#EF4444;padding:3px 8px;border-radius:5px;font-size:10px;cursor:pointer;font-family:inherit;flex-shrink:0}
+.btn-del:hover{background:#FEF2F2}
+.btn-ghost{background:none;border:1px solid #E2E8F0;color:#94A3B8;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;font-family:inherit}
+.btn-ghost:hover{border-color:#EF4444;color:#EF4444}
+.no-hist{text-align:center;padding:28px;color:#CBD5E1;font-size:13px}
+
+/* ── EMPTY STATE ── */
+.empty{text-align:center;padding:80px 20px;display:none}
+.empty.on{display:block}
+.empty .ic{font-size:60px;margin-bottom:14px}
+.empty h3{font-size:16px;color:#475569;margin-bottom:6px}
+.empty p{font-size:13px;color:#94A3B8}
+
+/* ── MODAL ── */
+.modal-ov{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:300;align-items:center;justify-content:center}
+.modal-ov.on{display:flex}
+.modal-box{background:#fff;border-radius:14px;padding:24px;width:min(540px,90vw);max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-title{font-size:15px;font-weight:800;color:#0F172A;margin-bottom:14px}
+.modal-ft{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.btn-p{background:#4338CA;color:#fff;border:none;padding:9px 20px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn-p:hover{background:#3730A3}
+.btn-s{background:none;border:1px solid #CBD5E1;color:#475569;padding:9px 16px;border-radius:8px;font-size:13px;cursor:pointer;font-family:inherit}
+.map-table{width:100%;border-collapse:collapse}
+.map-table th{font-size:10px;text-transform:uppercase;color:#94A3B8;padding:5px 10px;border-bottom:2px solid #F1F5F9;text-align:left}
+.map-table td{padding:7px 10px}
+.map-table select{width:100%;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px;font-family:inherit}
+.detected-cols{font-size:11px;background:#F1F5F9;padding:8px 12px;border-radius:6px;margin-bottom:14px;color:#475569;line-height:1.6}
+
+@media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){
+  .kpi-grid{grid-template-columns:repeat(2,1fr)}
+  .charts-row{grid-template-columns:1fr}
+  .wrap{padding:12px}
+  .us,.fb{padding:10px 14px}
+  .snap-kpis{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="hd">
+  <div>
+    <div class="hd-title">📊 営業ダッシュボード</div>
+    <div class="hd-sub" id="hdSub">CSVをアップロードして開始</div>
+  </div>
+  <div class="hd-badge" id="hdBadge" style="display:none">更新: <span id="hdTime"></span></div>
+</header>
+
+<!-- ═══ FILTER BAR ═══ -->
+<div class="fb" id="fb">
+  <span class="fb-label">📅 請求日</span>
+  <input type="date" id="dFrom" onchange="onDateChange()">
+  <span class="fb-sep">〜</span>
+  <input type="date" id="dTo" onchange="onDateChange()">
+  <div class="qbtns">
+    <button class="qb on" id="qAll"   onclick="qf('all')">全期間</button>
+    <button class="qb"    id="qPrev"  onclick="qf('prev')">前月</button>
+    <button class="qb"    id="qMonth" onclick="qf('month')">今月</button>
+    <button class="qb"    id="qQ"     onclick="qf('quarter')">今四半期</button>
+    <button class="qb"    id="qYear"  onclick="qf('year')">今年度</button>
+  </div>
+  <span class="fb-badge" id="fbBadge"></span>
+  <button class="fb-reset" onclick="qf('all')">✕ リセット</button>
+</div>
+
+<!-- ═══ UPLOAD STRIP ═══ -->
+<div class="us">
+  <div class="drop" id="drop">
+    <span>📂</span> HubSpot CSVをドラッグ＆ドロップ、またはクリックしてアップロード
+  </div>
+  <input type="text" class="snap-in" id="snapIn" placeholder="スナップショット名（任意）">
+  <button class="btn-up" onclick="document.getElementById('fi').click()">CSVを選択</button>
+  <input type="file" id="fi" accept=".csv" style="display:none">
+</div>
+
+<!-- ═══ MAIN ═══ -->
+<div class="wrap" id="main" style="display:none">
+
+  <!-- KPI 定義ラベル -->
+  <div style="display:flex;gap:18px;margin-bottom:10px;font-size:11px;color:#64748B;flex-wrap:wrap">
+    <span>🟢 <strong>売上確定</strong>＝受注・請求書発行済</span>
+    <span>🔵 <strong>見込みパイプライン</strong>＝未アプローチ・提案中・請求書発行予定</span>
+    <span>📊 <strong>成約率</strong>＝成約÷（成約＋失注）</span>
+  </div>
+
+  <!-- KPI -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi c4" data-ic="💎"><div class="kpi-lbl">売上確定額</div><div class="kpi-val" id="kAmt">—</div><div class="kpi-sub">受注＋請求書発行済</div><div class="kpi-delta" id="kAmtD"></div></div>
+    <div class="kpi c4" data-ic="🏆"><div class="kpi-lbl">成約件数</div><div class="kpi-val" id="kWCnt">—</div><div class="kpi-sub">受注＋請求書発行済</div><div class="kpi-delta" id="kWCntD"></div></div>
+    <div class="kpi c6" data-ic="🎯"><div class="kpi-lbl">成約率</div><div class="kpi-val" id="kRate">—</div><div class="kpi-sub">成約÷（成約＋失注）</div><div class="kpi-delta" id="kRateD"></div></div>
+    <div class="kpi c1" data-ic="🔵"><div class="kpi-lbl">見込みパイプライン</div><div class="kpi-val" id="kWAmt">—</div><div class="kpi-sub">未成約の合計金額</div><div class="kpi-delta" id="kWAmtD"></div></div>
+    <div class="kpi c2" data-ic="📋"><div class="kpi-lbl">見込み案件数</div><div class="kpi-val" id="kCnt">—</div><div class="kpi-sub">未成約・未失注</div><div class="kpi-delta" id="kCntD"></div></div>
+    <div class="kpi c3" data-ic="📐"><div class="kpi-lbl">平均単価（全体）</div><div class="kpi-val" id="kAvg">—</div><div class="kpi-sub" id="kAvgS">全ステージ平均</div></div>
+  </div>
+
+  <!-- Cross-tab -->
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title">📋 パイプライン × ステージ　クロス集計</div>
+    </div>
+    <div class="xt-wrap"><div id="xtBody"></div></div>
+  </div>
+
+  <!-- Owner table -->
+  <div class="card">
+    <div class="card-hd"><div class="card-title">👥 担当者別パフォーマンス</div></div>
+    <div id="ownerBody"></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-row">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title" style="margin-bottom:14px">📈 パイプライン推移</div>
+      <div style="position:relative;height:220px"><canvas id="cTrend"></canvas></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title" style="margin-bottom:14px">🎯 成約率推移</div>
+      <div style="position:relative;height:220px"><canvas id="cRate"></canvas></div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card" style="margin-top:18px">
+    <div class="card-hd">
+      <div class="card-title">🗂 変更履歴タイムライン</div>
+      <button class="btn-ghost" onclick="clearAllHist()">全て削除</button>
+    </div>
+    <div id="snapList"></div>
+  </div>
+</div>
+
+<!-- ═══ EMPTY ═══ -->
+<div class="wrap">
+  <div class="empty on" id="empty">
+    <div class="ic">📊</div>
+    <h3>HubSpot CSVをアップロードしてください</h3>
+    <p>ドラッグ＆ドロップ またはボタンで選択</p>
+  </div>
+</div>
+
+<!-- ═══ COLUMN MAP MODAL ═══ -->
+<div class="modal-ov" id="mapModal">
+  <div class="modal-box">
+    <div class="modal-title">🔧 列のマッピング設定</div>
+    <div id="mapBody"></div>
+    <div class="modal-ft">
+      <button class="btn-s" onclick="closeMap()">キャンセル</button>
+      <button class="btn-p" onclick="applyMap()">この設定で読み込む</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════
+const SKEY = 'hs_dash_v5';
+const PAL  = ['#4338CA','#0891B2','#D97706','#059669','#7C3AED','#DC2626','#84CC16','#EC4899','#14B8A6','#F97316'];
+
+// ── 列名候補 ──
+const COLS = {
+  name:      ['Deal Name','Name','取引名','案件名','商談名','dealname'],
+  stage:     ['Deal Stage','取引ステージ','Stage','ステージ','dealstage'],
+  amount:    ['Amount','金額','取引金額','Deal Amount','amount'],
+  owner:     ['Deal Owner','取引担当者','Owner','担当者','HubSpot Owner','hubspot_owner_id'],
+  pipeline:  ['Pipeline','パイプライン','pipeline'],
+  company:   ['Associated Company (Primary)','Associated Company','関連会社 (プライマリ)','関連会社','Company','company'],
+  closeDate: ['Close Date','Closedate','請求日（請求締め日）','請求日','完了予定日','close_date','closedate'],
+  createDate:['Create Date','Createdate','作成日','create_date'],
+  id:        ['Record ID','レコードID','Deal ID','id','hs_object_id'],
+};
+const COL_FUZZY = {
+  name:      [/deal.*name/i,/取引名/,/案件名/],
+  stage:     [/deal.*stage/i,/stage/i,/ステージ/],
+  amount:    [/amount/i,/金額/,/price/i],
+  owner:     [/owner/i,/担当/],
+  pipeline:  [/pipeline/i,/パイプライン/],
+  company:   [/associated.*company/i,/関連会社/,/company/i],
+  closeDate: [/close.*date/i,/請求.*日/,/完了.*日/],
+  createDate:[/create.*date/i,/作成.*日/],
+  id:        [/record.*id/i,/object.*id/i],
+};
+
+// ── ★ パイプラインごとのステージ分類マッピング（最重要定数） ──
+// match: パイプライン名にマッチする条件
+// won  : 受注済みと見なすステージ名（完全一致）
+// open : 明示する場合は列挙、nullなら won以外すべて
+const STAGE_MAP = [
+  {
+    name:  'パートナーセールス',
+    match: p => p.includes('パートナー'),
+    won:   ['請求書発行済'],
+    open:  ['請求書発行予定'], // ここに明示されたもの以外は unknown 扱い
+  },
+  {
+    name:  '企業',
+    match: p => p.includes('企業'),
+    won:   ['受注','請求書発行済'],
+    open:  null, // won以外はすべて未受注
+  },
+  {
+    name:  '教育',
+    match: p => p.includes('教育'),
+    won:   ['受注','請求書発行済'],
+    open:  null,
+  },
+  {
+    name:  'default',
+    match: _ => true,
+    won:   ['受注','請求書発行済','closed won','成約'],
+    open:  null,
+  },
+];
+
+/** パイプライン名からマッピングを返す */
+function getPipelineMap(pipeline) {
+  return STAGE_MAP.find(m => m.match(pipeline || '')) || STAGE_MAP[STAGE_MAP.length - 1];
+}
+
+/** 案件を 'won' / 'open' に分類する（ステージ名ではなく「意味」で判定） */
+function classifyDeal(deal) {
+  const map   = getPipelineMap(deal.pipeline);
+  const stage = (deal.stage || '').trim();
+  return map.won.includes(stage) ? 'won' : 'open';
+}
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let hist        = loadHist();
+let allDeals    = null;
+let flt         = { from: null, to: null };
+let pendingRows = null;
+
+// ═══════════════════════════════════════════════
+// CSV PARSING
+// ═══════════════════════════════════════════════
+function parseCSV(txt) {
+  txt = txt.replace(/^\uFEFF/, '');
+  const lines = txt.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const hdr = csvLine(lines[0]);
+  return lines.slice(1).filter(l => l.trim()).map(l => {
+    const vals = csvLine(l);
+    const row  = {};
+    hdr.forEach((h, i) => { row[h.trim()] = (vals[i] || '').trim(); });
+    return row;
+  });
+}
+function csvLine(line) {
+  const out = []; let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+    else if (c === ',' && !inQ) { out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur); return out;
+}
+function detectMap(hdrs) {
+  const map = {};
+  for (const key of Object.keys(COLS)) {
+    for (const c of COLS[key]) {
+      const k = hdrs.find(h => h.toLowerCase() === c.toLowerCase());
+      if (k) { map[key] = k; break; }
+    }
+    if (map[key]) continue;
+    for (const re of (COL_FUZZY[key] || [])) {
+      const k = hdrs.find(h => re.test(h));
+      if (k) { map[key] = k; break; }
+    }
+  }
+  return map;
+}
+function getCol(row, key, cm) {
+  if (cm && cm[key]) return row[cm[key]] || '';
+  for (const c of (COLS[key] || [])) {
+    if (row[c] !== undefined) return row[c];
+    const k = Object.keys(row).find(h => h.toLowerCase() === c.toLowerCase());
+    if (k) return row[k];
+  }
+  for (const re of (COL_FUZZY[key] || [])) {
+    const k = Object.keys(row).find(h => re.test(h));
+    if (k) return row[k];
+  }
+  return '';
+}
+
+// ═══════════════════════════════════════════════
+// DATA PROCESSING
+// ═══════════════════════════════════════════════
+function processDeals(rows, cm) {
+  return rows.map(r => ({
+    id:         getCol(r, 'id',         cm),
+    name:       getCol(r, 'name',       cm),
+    stage:      getCol(r, 'stage',      cm),
+    amount:     parseAmt(getCol(r, 'amount', cm)),
+    owner:      getCol(r, 'owner',      cm) || '未設定',
+    pipeline:   getCol(r, 'pipeline',   cm) || '（未設定）',
+    company:    getCol(r, 'company',    cm) || '',  // 企業名（ユニーク数カウント用）
+    closeDate:  getCol(r, 'closeDate',  cm),
+    createDate: getCol(r, 'createDate', cm),
+  })).filter(d => d.name || d.stage);
+}
+function parseAmt(s) { return parseFloat((s || '').replace(/[^0-9.]/g, '')) || 0; }
+function parseDate(s) {
+  if (!s) return null;
+  const d = new Date(s.trim());
+  return isNaN(d) ? null : d;
+}
+
+// ═══════════════════════════════════════════════
+// FILTER
+// ═══════════════════════════════════════════════
+function filteredDeals() {
+  if (!allDeals) return [];
+  if (!flt.from && !flt.to) return allDeals;
+  const from = flt.from ? new Date(flt.from) : null;
+  const to   = flt.to   ? new Date(flt.to + 'T23:59:59') : null;
+  return allDeals.filter(d => {
+    const dt = parseDate(d.closeDate);
+    if (!dt) return false;
+    if (from && dt < from) return false;
+    if (to   && dt > to)   return false;
+    return true;
+  });
+}
+function onDateChange() {
+  flt.from = document.getElementById('dFrom').value || null;
+  flt.to   = document.getElementById('dTo').value   || null;
+  ['qAll','qPrev','qMonth','qQ','qYear'].forEach(id => document.getElementById(id).classList.remove('on'));
+  if (!flt.from && !flt.to) document.getElementById('qAll').classList.add('on');
+  if (allDeals) renderAll();
+}
+function qf(type) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  let from = null, to = null;
+  if      (type === 'prev')    { from = new Date(y,m-1,1);  to = new Date(y,m,0); }
+  else if (type === 'month')   { from = new Date(y,m,1);    to = new Date(y,m+1,0); }
+  else if (type === 'quarter') { const q=Math.floor(m/3); from=new Date(y,q*3,1); to=new Date(y,q*3+3,0); }
+  else if (type === 'year')    { const fy=m>=3?y:y-1; from=new Date(fy,3,1); to=new Date(fy+1,2,31); }
+  const ts = d => d ? d.toISOString().slice(0, 10) : '';
+  document.getElementById('dFrom').value = ts(from);
+  document.getElementById('dTo').value   = ts(to);
+  flt.from = ts(from) || null; flt.to = ts(to) || null;
+  ['qAll','qPrev','qMonth','qQ','qYear'].forEach(id => document.getElementById(id).classList.remove('on'));
+  const ids = {all:'qAll',prev:'qPrev',month:'qMonth',quarter:'qQ',year:'qYear'};
+  if (ids[type]) document.getElementById(ids[type]).classList.add('on');
+  if (allDeals) renderAll();
+}
+
+// ═══════════════════════════════════════════════
+// METRICS（分類ロジックを使用）
+// ═══════════════════════════════════════════════
+function metrics(deals) {
+  const won  = deals.filter(d => classifyDeal(d) === 'won');
+  const open = deals.filter(d => classifyDeal(d) === 'open');
+
+  const wonAmt  = won.reduce((s, d) => s + d.amount, 0);
+  const openAmt = open.reduce((s, d) => s + d.amount, 0);
+  const total   = wonAmt + openAmt;
+
+  // 成約率 = 受注済み / 全体
+  const wRate = deals.length ? won.length / deals.length : 0;
+
+  // 担当者マップ：受注済み・全体の両方を集計
+  const ownerMap = {};
+  deals.forEach(d => {
+    const o   = d.owner;
+    const cls = classifyDeal(d);
+    if (!ownerMap[o]) ownerMap[o] = {
+      wonAmt: 0, wonCount: 0,
+      allCompanies: new Set(), wonCompanies: new Set(),
+    };
+    if (d.company) ownerMap[o].allCompanies.add(d.company);
+    if (cls === 'won') {
+      ownerMap[o].wonAmt   += d.amount;
+      ownerMap[o].wonCount++;
+      if (d.company) ownerMap[o].wonCompanies.add(d.company);
+    }
+  });
+
+  return {
+    wonAmt, openAmt, total,
+    wonCount:   won.length,
+    openCount:  open.length,
+    totalCount: deals.length,
+    wRate,
+    avgDeal: deals.length ? total / deals.length : 0,
+    ownerMap,
+    pipeline: openAmt, // 見込みパイプライン（未受注合計）
+  };
+}
+
+// ═══════════════════════════════════════════════
+// FORMATTING
+// ═══════════════════════════════════════════════
+function fmt(n) {
+  if (n >= 1e8) return '¥' + (n / 1e8).toFixed(1) + '億';
+  if (n >= 1e4) return '¥' + Math.round(n / 1e4).toLocaleString('ja-JP') + '万';
+  return '¥' + Math.round(n).toLocaleString('ja-JP');
+}
+function fmtF(n)   { return '¥' + Math.round(n).toLocaleString('ja-JP'); }
+function fmtPct(r) { return (r * 100).toFixed(1) + '%'; }
+function fmtNow()  {
+  return new Date().toLocaleDateString('ja-JP', {year:'numeric',month:'long',day:'numeric'})
+    + ' ' + new Date().toLocaleTimeString('ja-JP', {hour:'2-digit',minute:'2-digit'});
+}
+
+// ═══════════════════════════════════════════════
+// PIPELINE SORT
+// ═══════════════════════════════════════════════
+function sortPipelines(arr) { return arr.filter(Boolean).sort((a, b) => a.localeCompare(b, 'ja')); }
+
+// ═══════════════════════════════════════════════
+// RENDER ALL
+// ═══════════════════════════════════════════════
+function renderAll() {
+  const deals = filteredDeals();
+  const m     = metrics(deals);
+
+  renderKPIs(m);
+  renderCrossTab(deals);
+  renderOwnerTable(deals);
+  renderTrendChart();
+  renderWinRateChart();
+  renderSnapList();
+
+  // filter badge
+  const total = allDeals ? allDeals.length : 0;
+  const el = document.getElementById('fbBadge');
+  if (!flt.from && !flt.to) el.innerHTML = `全 <strong>${total}</strong> 件`;
+  else { const pct = total ? Math.round(deals.length / total * 100) : 0; el.innerHTML = `<strong>${deals.length}</strong> / ${total}件（${pct}%）`; }
+
+  document.getElementById('main').style.display = 'block';
+  document.getElementById('empty').classList.remove('on');
+  document.getElementById('fb').classList.add('on');
+  document.getElementById('hdBadge').style.display = '';
+  document.getElementById('hdTime').textContent = fmtNow();
+  const note = (flt.from || flt.to) ? ' ｜ 🗓フィルター中' : '';
+  document.getElementById('hdSub').textContent = `${deals.length}件${note}`;
+}
+
+// ═══════════════════════════════════════════════
+// KPI
+// ═══════════════════════════════════════════════
+function renderKPIs(m) {
+  document.getElementById('kAmt').textContent  = fmt(m.wonAmt);
+  document.getElementById('kWCnt').textContent = m.wonCount + '件';
+  document.getElementById('kRate').textContent = fmtPct(m.wRate);
+  document.getElementById('kWAmt').textContent = fmt(m.openAmt);
+  document.getElementById('kCnt').textContent  = m.openCount + '件';
+  document.getElementById('kAvg').textContent  = fmt(m.avgDeal);
+
+  if (hist.length >= 2) {
+    const prev = hist[hist.length - 2].metrics;
+    setDelta('kAmtD',  m.wonAmt,    prev.wonAmt);
+    setDelta('kWCntD', m.wonCount,  prev.wonCount, true);
+    setDeltaPct('kRateD', m.wRate,  prev.wRate);
+    setDelta('kWAmtD', m.openAmt,   prev.openAmt);
+    setDelta('kCntD',  m.openCount, prev.openCount, true);
+  } else {
+    ['kAmtD','kCntD','kWCntD','kWAmtD','kRateD'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.innerHTML = '';
+    });
+  }
+}
+function setDelta(id, cur, prev, isCount = false) {
+  const el = document.getElementById(id); if (!el || prev == null) return;
+  const diff = cur - prev, pct = prev ? (diff / Math.abs(prev) * 100).toFixed(1) : null;
+  const sign = diff > 0 ? 'up' : diff < 0 ? 'dn' : 'fl';
+  const arrow = diff > 0 ? '▲' : diff < 0 ? '▼' : '';
+  const val = isCount ? Math.abs(diff) + '件' : fmt(Math.abs(diff));
+  el.innerHTML = diff === 0
+    ? `<span class="kpi-delta fl">変化なし</span>`
+    : `<span class="kpi-delta ${sign}">${arrow} ${val}${pct != null ? ' (' + pct + '%)' : ''}</span>`;
+}
+function setDeltaPct(id, cur, prev) {
+  const el = document.getElementById(id); if (!el || prev == null) return;
+  const diff = (cur - prev) * 100;
+  const sign = diff > 0 ? 'up' : diff < 0 ? 'dn' : 'fl';
+  const arrow = diff > 0 ? '▲' : diff < 0 ? '▼' : '';
+  el.innerHTML = diff === 0
+    ? `<span class="kpi-delta fl">変化なし</span>`
+    : `<span class="kpi-delta ${sign}">${arrow} ${Math.abs(diff).toFixed(1)}pt</span>`;
+}
+
+// ═══════════════════════════════════════════════
+// ★ クロス集計（受注済み / 未受注 の2分類）
+// ═══════════════════════════════════════════════
+function renderCrossTab(deals) {
+  const pipelines = sortPipelines([...new Set(deals.map(d => d.pipeline).filter(Boolean))]);
+
+  // パイプラインごとに受注済み/未受注に分類して集計
+  const mat = {};
+  pipelines.forEach(p => {
+    mat[p] = {
+      won:  { count: 0, amount: 0 },
+      open: { count: 0, amount: 0 },
+    };
+  });
+
+  deals.forEach(d => {
+    const p   = d.pipeline || '（未設定）';
+    const cls = classifyDeal(d);
+    if (!mat[p]) return;
+    mat[p][cls].count++;
+    mat[p][cls].amount += d.amount;
+  });
+
+  // 列合計
+  const totWon  = { count: 0, amount: 0 };
+  const totOpen = { count: 0, amount: 0 };
+  pipelines.forEach(p => {
+    totWon.count   += mat[p].won.count;
+    totWon.amount  += mat[p].won.amount;
+    totOpen.count  += mat[p].open.count;
+    totOpen.amount += mat[p].open.amount;
+  });
+  const grandCount  = totWon.count  + totOpen.count;
+  const grandAmount = totWon.amount + totOpen.amount;
+  const grandRate   = grandCount ? (totWon.count / grandCount * 100).toFixed(1) : '0.0';
+
+  function cellHtml(d, cls) {
+    const colorClass = cls === 'won' ? ' won-cell' : '';
+    if (!d || d.count === 0) return `<td class="cell empty"><span style="color:#D1D5DB;font-size:14px">—</span></td>`;
+    return `<td class="cell${colorClass}"><span class="cnt">${d.count}件</span><span class="amt">${fmtF(d.amount)}</span></td>`;
+  }
+
+  let html = `
+    <table class="xt">
+      <thead>
+        <tr>
+          <th class="pipe-h" style="min-width:160px">パイプライン</th>
+          <th class="won-h">✅ 受注済み<br><span style="font-size:10px;opacity:.8">（売上確定）</span></th>
+          <th style="background:#475569">⏳ 未受注<br><span style="font-size:10px;opacity:.8">（見込み）</span></th>
+          <th class="tot-h">合計</th>
+          <th style="background:#065F46">受注率</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+  pipelines.forEach(p => {
+    const w   = mat[p].won;
+    const o   = mat[p].open;
+    const tot = { count: w.count + o.count, amount: w.amount + o.amount };
+    const rate = tot.count ? (w.count / tot.count * 100).toFixed(1) : '0.0';
+    const rateColor = parseFloat(rate) >= 50 ? '#059669' : parseFloat(rate) >= 30 ? '#D97706' : '#DC2626';
+
+    html += `<tr>
+      <td class="pipe-lbl">${p}</td>
+      ${cellHtml(w, 'won')}
+      ${cellHtml(o, 'open')}
+      <td class="cell row-tot">
+        <span class="cnt">${tot.count}件</span>
+        <span class="amt">${fmtF(tot.amount)}</span>
+      </td>
+      <td class="cell" style="text-align:center;font-weight:800;font-size:15px;color:${rateColor}">${rate}%</td>
+    </tr>`;
+  });
+
+  // 合計行
+  html += `
+      <tr class="col-tot">
+        <td class="pipe-lbl" style="font-weight:800">合計</td>
+        <td class="cell won-cell">
+          <span class="cnt">${totWon.count}件</span>
+          <span class="amt">${fmtF(totWon.amount)}</span>
+        </td>
+        <td class="cell">
+          <span class="cnt">${totOpen.count}件</span>
+          <span class="amt">${fmtF(totOpen.amount)}</span>
+        </td>
+        <td class="cell grand">
+          <span class="cnt">${grandCount}件</span>
+          <span class="amt">${fmtF(grandAmount)}</span>
+        </td>
+        <td class="cell" style="text-align:center;font-weight:800;font-size:16px;color:#fff;background:#065F46">${grandRate}%</td>
+      </tr>
+    </tbody></table>`;
+
+  document.getElementById('xtBody').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════
+// ★ 担当者別パフォーマンス（受注済みのみ・企業数ベース）
+// ═══════════════════════════════════════════════
+function renderOwnerTable(deals) {
+  // ownerMap 構築：全案件から担当者別に集計
+  const ownerMap = {};
+  deals.forEach(d => {
+    const o   = d.owner;
+    const cls = classifyDeal(d);
+    if (!ownerMap[o]) ownerMap[o] = {
+      wonAmt: 0, wonDeals: 0,
+      allCompanies: new Set(),
+      wonCompanies: new Set(),
+    };
+    // 全案件：担当企業数カウント
+    if (d.company) ownerMap[o].allCompanies.add(d.company);
+    // 受注済みのみ：金額・件数・受注企業
+    if (cls === 'won') {
+      ownerMap[o].wonAmt   += d.amount;
+      ownerMap[o].wonDeals++;
+      if (d.company) ownerMap[o].wonCompanies.add(d.company);
+    }
+  });
+
+  // 受注済みがある担当者のみ、受注金額降順でソート
+  const entries = Object.entries(ownerMap)
+    .filter(([_, d]) => d.wonDeals > 0)
+    .sort((a, b) => b[1].wonAmt - a[1].wonAmt);
+
+  if (entries.length === 0) {
+    document.getElementById('ownerBody').innerHTML = '<p style="color:#94A3B8;font-size:13px;padding:16px">受注済みデータがありません</p>';
+    return;
+  }
+
+  const maxAmt = entries[0][1].wonAmt;
+
+  const rows = entries.map(([name, d], i) => {
+    const col      = PAL[i % PAL.length];
+    const wonCos   = d.wonCompanies.size;          // 受注企業数（ユニーク）
+    const allCos   = d.allCompanies.size || wonCos; // 担当全企業数
+    const wRate    = allCos > 0 ? (wonCos / allCos * 100).toFixed(1) + '%' : '—';
+    const avgUnit  = wonCos > 0 ? fmtF(d.wonAmt / wonCos) : '—';  // 受注金額 ÷ 受注企業数
+    const pct      = maxAmt > 0 ? Math.round(d.wonAmt / maxAmt * 100) : 0;
+
+    return `<tr>
+      <td style="display:flex;align-items:center;gap:8px;min-width:150px">
+        <span class="ava" style="background:${col}">${name.charAt(0)}</span>
+        <span style="font-weight:700">${name}</span>
+      </td>
+      <td style="text-align:right;font-weight:700">${wonCos}社</td>
+      <td style="text-align:right">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+          <span style="font-weight:700">${fmtF(d.wonAmt)}</span>
+          <div class="bar-bg"><div class="bar-fg" style="width:${pct}%;background:${col}"></div></div>
+        </div>
+      </td>
+      <td style="text-align:right;font-weight:700;color:${parseFloat(wRate)>=50?'#059669':'#475569'}">${wRate}</td>
+      <td style="text-align:right">${avgUnit}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('ownerBody').innerHTML = `
+    <p style="font-size:11px;color:#64748B;margin-bottom:12px;line-height:1.7">
+      ※ <strong>受注済み案件のみ</strong>集計（受注・請求書発行済）<br>
+      ※ 成約率 ＝ 受注企業数 ÷ 担当企業数（全ステージ）　平均単価 ＝ 受注金額 ÷ 受注企業数
+    </p>
+    <table class="ot">
+      <thead><tr>
+        <th>担当者</th>
+        <th style="text-align:right">受注企業数</th>
+        <th style="text-align:right">受注金額</th>
+        <th style="text-align:right">成約率</th>
+        <th style="text-align:right">平均単価</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ═══════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════
+function killChart(id) {
+  const existing = Chart.getChart(id);
+  if (existing) existing.destroy();
+}
+function renderTrendChart() {
+  if (hist.length < 2) { killChart('cTrend'); return; }
+  killChart('cTrend');
+  const labels = hist.map(h => h.name || h.date);
+  const amts   = hist.map(h => h.metrics.wonAmt);
+  const open   = hist.map(h => h.metrics.openAmt);
+  const ctx = document.getElementById('cTrend').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'受注済み', data: amts, backgroundColor:'#059669CC', borderColor:'#059669', borderWidth:1, borderRadius:4 },
+        { label:'見込み',   data: open, backgroundColor:'#4338CACC', borderColor:'#4338CA', borderWidth:1, borderRadius:4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position:'top', labels:{ font:{size:11}, boxWidth:12 } },
+        tooltip: { callbacks: { label: c => c.dataset.label + ': ' + fmtF(c.raw) } }
+      },
+      scales: {
+        x: { stacked: true },
+        y: { stacked: true, ticks: { callback: v => fmt(v), font:{size:10} }, grid:{color:'#F1F5F9'} },
+      }
+    }
+  });
+}
+function renderWinRateChart() {
+  if (hist.length < 2) { killChart('cRate'); return; }
+  killChart('cRate');
+  const labels = hist.map(h => h.name || h.date);
+  const rates  = hist.map(h => (h.metrics.wRate * 100).toFixed(1));
+  const ctx = document.getElementById('cRate').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{ label:'受注率(%)', data:rates, borderColor:'#059669', backgroundColor:'#05996915', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#059669' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{ position:'top', labels:{ font:{size:11}, boxWidth:12 } },
+        tooltip: { callbacks:{ label: c => c.raw+'%' } }
+      },
+      scales: { y: { ticks:{ callback: v=>v+'%', font:{size:10} }, grid:{color:'#F1F5F9'}, min:0, max:100 } }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════
+function addSnap(deals, name) {
+  const m = metrics(deals);
+  hist.push({
+    id:   Date.now(),
+    name: name || `スナップショット ${hist.length + 1}`,
+    date: new Date().toLocaleDateString('ja-JP', {year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+    metrics: {
+      wonAmt:     m.wonAmt,
+      openAmt:    m.openAmt,
+      wonCount:   m.wonCount,
+      openCount:  m.openCount,
+      totalCount: m.totalCount,
+      wRate:      m.wRate,
+      pipeline:   m.openAmt,
+    }
+  });
+  saveHist();
+}
+function renderSnapList() {
+  const el = document.getElementById('snapList');
+  if (!hist.length) { el.innerHTML = '<div class="no-hist">まだ履歴がありません</div>'; return; }
+  el.innerHTML = [...hist].reverse().map((snap, ri) => {
+    const i    = hist.length - 1 - ri;
+    const prev = i > 0 ? hist[i - 1] : null;
+    const pct  = prev && prev.metrics.wonAmt
+      ? ((snap.metrics.wonAmt - prev.metrics.wonAmt) / prev.metrics.wonAmt * 100).toFixed(1) : null;
+    const diffHtml = pct === null
+      ? `<span style="color:#94A3B8;font-size:11px">初回</span>`
+      : `<span style="color:${+pct>=0?'#059669':'#DC2626'};font-size:12px;font-weight:700">${+pct>=0?'▲':'▼'} ${Math.abs(pct)}%</span>`;
+    return `<div class="snap-item">
+      <div class="snap-dot" style="background:${PAL[i%PAL.length]}"></div>
+      <div class="snap-meta"><div class="snap-name">${snap.name}</div><div class="snap-date">${snap.date}</div></div>
+      <div class="snap-kpis">
+        <div class="sk"><div class="sk-val">${fmtF(snap.metrics.wonAmt||0)}</div><div class="sk-lbl">売上確定</div></div>
+        <div class="sk"><div class="sk-val">${snap.metrics.wonCount||0}件</div><div class="sk-lbl">成約</div></div>
+        <div class="sk"><div class="sk-val">${fmtPct(snap.metrics.wRate||0)}</div><div class="sk-lbl">成約率</div></div>
+        <div class="sk"><div class="sk-val">${diffHtml}</div><div class="sk-lbl">売上比</div></div>
+      </div>
+      <button class="btn-del" onclick="delSnap(${i})">削除</button>
+    </div>`;
+  }).join('');
+}
+function delSnap(i) {
+  if (!confirm('この履歴を削除しますか？（元に戻せません）')) return;
+  hist.splice(i, 1);
+  saveHist();
+  renderSnapList();
+  renderTrendChart();
+  renderWinRateChart();
+  if (hist.length >= 2 && allDeals) renderKPIs(metrics(filteredDeals()));
+}
+function clearAllHist() {
+  if (!confirm('全ての履歴を削除しますか？（元に戻せません）')) return;
+  hist = []; saveHist();
+  renderSnapList(); renderTrendChart(); renderWinRateChart();
+  ['kAmtD','kCntD','kWCntD','kWAmtD','kRateD'].forEach(id => { const el=document.getElementById(id); if(el) el.innerHTML=''; });
+}
+function loadHist() { try { return JSON.parse(localStorage.getItem(SKEY)||'[]'); } catch { return []; } }
+function saveHist() { try { localStorage.setItem(SKEY, JSON.stringify(hist)); } catch(e) { console.warn(e); } }
+
+// ═══════════════════════════════════════════════
+// FILE HANDLING
+// ═══════════════════════════════════════════════
+function handleFile(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.csv')) { alert('CSVファイルを選択してください'); return; }
+  const r = new FileReader();
+  r.onload = e => processCSV(e.target.result);
+  r.readAsText(file, 'UTF-8');
+}
+function processCSV(txt) {
+  const rows = parseCSV(txt);
+  if (!rows.length) { alert('データが見つかりませんでした。UTF-8で保存されているか確認してください。'); return; }
+  const hdrs  = Object.keys(rows[0]);
+  const cm    = detectMap(hdrs);
+  const deals = processDeals(rows, cm);
+  if (!deals.length) { pendingRows = rows; showColMapper(hdrs, cm); return; }
+  finalize(deals);
+}
+function finalize(deals) {
+  allDeals = deals;
+  const name = document.getElementById('snapIn').value.trim()
+    || `${new Date().toLocaleDateString('ja-JP')} (${deals.length}件)`;
+  addSnap(deals, name);
+  document.getElementById('snapIn').value = '';
+  renderAll();
+}
+
+// ═══════════════════════════════════════════════
+// COLUMN MAPPER
+// ═══════════════════════════════════════════════
+const FIELDS = [
+  {key:'name',     label:'案件名 *',     req:true},
+  {key:'stage',    label:'ステージ *',   req:true},
+  {key:'amount',   label:'金額',         req:false},
+  {key:'owner',    label:'担当者',       req:false},
+  {key:'pipeline', label:'パイプライン', req:false},
+  {key:'company',  label:'企業名',       req:false},
+  {key:'closeDate',label:'請求日',       req:false},
+];
+function showColMapper(hdrs, autoMap) {
+  const rows = FIELDS.map(f => {
+    const sel  = autoMap[f.key] || '';
+    const opts = ['（スキップ）',...hdrs].map(h => `<option value="${h}"${h===sel?' selected':''}>${h}</option>`).join('');
+    return `<tr>
+      <td style="padding:7px 10px;font-size:13px;font-weight:${f.req?700:400}">${f.label}</td>
+      <td style="padding:7px 10px"><select id="cm_${f.key}" style="width:100%;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px;font-family:inherit">${opts}</select></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('mapBody').innerHTML = `
+    <div class="detected-cols">検出された列名：${Object.keys(pendingRows[0]).slice(0,8).join(' / ')}${Object.keys(pendingRows[0]).length>8?' …':''}</div>
+    <table class="map-table"><thead><tr><th>フィールド</th><th>CSVの列</th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('mapModal').classList.add('on');
+}
+function applyMap() {
+  const cm = {};
+  FIELDS.forEach(f => { const v=document.getElementById('cm_'+f.key)?.value; if(v&&v!=='（スキップ）') cm[f.key]=v; });
+  if (!cm.name && !cm.stage) { alert('「案件名」または「ステージ」を選択してください'); return; }
+  const deals = processDeals(pendingRows, cm);
+  if (!deals.length) { alert('データを認識できませんでした'); return; }
+  closeMap(); pendingRows = null; finalize(deals);
+}
+function closeMap() { document.getElementById('mapModal').classList.remove('on'); }
+
+// ═══════════════════════════════════════════════
+// EVENTS
+// ═══════════════════════════════════════════════
+const drop = document.getElementById('drop');
+const fi   = document.getElementById('fi');
+drop.addEventListener('click',    () => fi.click());
+drop.addEventListener('dragover', e  => { e.preventDefault(); drop.classList.add('ov'); });
+drop.addEventListener('dragleave',()  => drop.classList.remove('ov'));
+drop.addEventListener('drop',     e  => { e.preventDefault(); drop.classList.remove('ov'); handleFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', e => { handleFile(e.target.files[0]); fi.value = ''; });
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+(function init() {
+  if (!hist.length) return;
+  const last = hist[hist.length - 1];
+  const m    = last.metrics;
+
+  document.getElementById('kAmt').textContent  = fmtF(m.wonAmt  || 0);
+  document.getElementById('kWCnt').textContent = (m.wonCount || 0) + '件';
+  document.getElementById('kRate').textContent = fmtPct(m.wRate || 0);
+  document.getElementById('kWAmt').textContent = fmtF(m.openAmt || 0);
+  document.getElementById('kCnt').textContent  = (m.openCount || 0) + '件';
+  document.getElementById('kAvg').textContent  = '—';
+
+  if (hist.length >= 2) {
+    const prev = hist[hist.length - 2].metrics;
+    setDelta('kAmtD',  m.wonAmt,   prev.wonAmt);
+    setDelta('kWCntD', m.wonCount, prev.wonCount, true);
+    setDeltaPct('kRateD', m.wRate, prev.wRate);
+    setDelta('kWAmtD', m.openAmt,  prev.openAmt);
+    setDelta('kCntD',  m.openCount,prev.openCount, true);
+  }
+
+  document.getElementById('main').style.display = 'block';
+  document.getElementById('empty').classList.remove('on');
+  document.getElementById('fb').classList.add('on');
+  document.getElementById('qAll').classList.add('on');
+  document.getElementById('fbBadge').innerHTML = `全 <strong>${m.totalCount}</strong> 件`;
+  document.getElementById('hdBadge').style.display = '';
+  document.getElementById('hdTime').textContent = last.date;
+  document.getElementById('hdSub').textContent = `最終: ${last.name} ｜ 新CSVをアップロードして更新`;
+
+  renderSnapList();
+  renderTrendChart();
+  renderWinRateChart();
+})();
+</script>
+</body>
+</html>
